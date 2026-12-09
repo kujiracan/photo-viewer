@@ -18,6 +18,7 @@ ZOOM_STEP = 1.25
 MIN_ZOOM = 0.01  # in physical pixels per image pixel
 MAX_ZOOM = 64.0
 HQ_DELAY_MS = 60
+WHEEL_NOTCH = 120  # angleDelta of one standard wheel notch
 
 BG_NORMAL = QColor(32, 32, 32)
 BG_FULLSCREEN = QColor(0, 0, 0)
@@ -58,6 +59,7 @@ class ImageView(QGraphicsView):
         self._fit_mode = True
         self._fit_enlarge = False
         self._paused = False
+        self._wheel_accum = 0
 
         self._anim_timer = QTimer(self)
         self._anim_timer.setSingleShot(True)
@@ -207,14 +209,40 @@ class ImageView(QGraphicsView):
             self.fit_to_window(self._fit_enlarge)
 
     def wheelEvent(self, event) -> None:
-        delta = event.angleDelta().y()
+        angle = event.angleDelta()
+        event.accept()
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            if angle.y():
+                self.zoom_by(ZOOM_STEP if angle.y() > 0 else 1 / ZOOM_STEP)
+            return
+
+        # Vertical wheel and horizontal tilt both navigate. Qt reports
+        # positive values for "up" / "tilt left" -> previous image.
+        # Deltas are accumulated so high-resolution wheels and touchpads
+        # (many small deltas) step one image per notch, not per event.
+        horizontal = abs(angle.x()) > abs(angle.y())
+        delta = angle.x() if horizontal else angle.y()
         if delta == 0:
             return
-        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            self.zoom_by(ZOOM_STEP if delta > 0 else 1 / ZOOM_STEP)
-        else:
-            self.navigate.emit(-1 if delta > 0 else 1)
-        event.accept()
+        if (delta > 0) != (self._wheel_accum > 0):
+            self._wheel_accum = 0  # direction changed: start over
+        self._wheel_accum += delta
+        while abs(self._wheel_accum) >= WHEEL_NOTCH:
+            step = -1 if self._wheel_accum > 0 else 1
+            self._wheel_accum += step * WHEEL_NOTCH
+            self.navigate.emit(step)
+
+    def mousePressEvent(self, event) -> None:
+        # Mouse side buttons (XButton1 / XButton2).
+        if event.button() == Qt.MouseButton.BackButton:
+            self.navigate.emit(-1)
+            event.accept()
+            return
+        if event.button() == Qt.MouseButton.ForwardButton:
+            self.navigate.emit(1)
+            event.accept()
+            return
+        super().mousePressEvent(event)
 
     def mouseDoubleClickEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:

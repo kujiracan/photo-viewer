@@ -82,10 +82,12 @@ class MainWindow(QMainWindow):
         m.addAction(self._action("終了(&X)", self.close, ["Ctrl+W", "Alt+F4"]))
 
         m = mb.addMenu("移動(&G)")
+        # Alt+Left/Right and the Back/Forward keys: many mouse drivers map
+        # side buttons or tilt wheels to these.
         m.addAction(self._action("前の画像", lambda: self._step(-1),
-                                 ["Left", "PgUp", "Backspace"]))
+                                 ["Left", "Alt+Left", "PgUp", "Backspace", "Back"]))
         m.addAction(self._action("次の画像", lambda: self._step(1),
-                                 ["Right", "PgDown"]))
+                                 ["Right", "Alt+Right", "PgDown", "Forward"]))
         m.addAction(self._action("最初の画像", lambda: self._go_to(0), ["Home"]))
         m.addAction(self._action("最後の画像", lambda: self._go_to(len(self.folder) - 1),
                                  ["End"]))
