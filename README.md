@@ -14,12 +14,28 @@ Windows フォトビューアーのような、すぐ起動してすぐ画像を
 - JPEG の EXIF 情報に従って、画像の向きを自動で補正します。
 - 16bit グレースケールや CMYK の画像も表示できます。
 
-## 必要な環境
+## ダウンロード（exe 版）
+
+Python がなくても使える exe 版を、GitHub の Releases で配布しています。
+
+1. [最新のリリース](https://github.com/kujiracan/photo-viewer/releases/latest)を開き、「Assets」にある **`PhotoViewer-win64.zip`** をダウンロードします。
+2. ダウンロードした ZIP を右クリックし、「すべて展開」で好きな場所に展開します。
+3. 展開したフォルダの中にある `PhotoViewer.exe` を起動します。
+
+- `PhotoViewer.exe` は、同じフォルダの `_internal` フォルダと一緒に置いたまま使ってください。exe だけを別の場所に移すと起動しません。
+- 署名していない exe なので、初回の起動時に Windows SmartScreen の警告が出ることがあります。その場合は「詳細情報」→「実行」で起動できます。
+- 画像を右クリックして「プログラムから開く」→「別のプログラムを選択」で `PhotoViewer.exe` を選ぶと、画像をダブルクリックで開けるようになります。
+- 新しいバージョンに更新するときは、古いフォルダを削除してから新しい ZIP を展開してください。設定は `%APPDATA%\PhotoViewer\settings.ini` にあるので、更新しても引き継がれます。
+- 動作環境は Windows 10 / 11（64bit）です。
+
+## ソースから実行する
+
+### 必要な環境
 
 - Windows 10 / 11
 - Python 3.9 以上（3.13 で動作を確認しています）
 
-## インストール
+### インストール
 
 ```powershell
 git clone https://github.com/kujiracan/photo-viewer.git
@@ -28,17 +44,13 @@ py -3.13 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 ```
 
-## 使い方
+### 使い方
 
 ```powershell
 .venv\Scripts\python main.py                 # 起動だけする
 .venv\Scripts\python main.py photo.avif      # ファイルを開く
 .venv\Scripts\python main.py D:\Pictures     # フォルダを開く
 ```
-
-- ファイルを開くと、同じフォルダにある画像を前後に送って見られます。並び順はエクスプローラーと同じです。
-- 起動後は Ctrl+O で開くか、ウィンドウに画像をドラッグ＆ドロップしても開けます。
-- ウィンドウの位置・サイズ・最大化の状態と表示モードは閉じるときに保存され、次に起動したときに元に戻ります。保存先は設定ファイル `%APPDATA%\PhotoViewer\settings.ini` で、レジストリは使いません。このファイルを削除すると初期状態に戻ります。
 
 ## exe 化と配布
 
@@ -51,13 +63,19 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 - `dist\PhotoViewer\PhotoViewer.exe`: アプリ本体。同じフォルダの `_internal` が必要です。
 - `dist\PhotoViewer-win64.zip`: 配布用の ZIP（約 43 MB）
 
-配布するときは ZIP を渡し、受け取った人が展開して `PhotoViewer.exe` を起動します。Python のインストールは不要です。
+起動を速くするため、exe 1 つにまとめる形式ではなく、フォルダごと配る形式にしています。ZIP を受け取った人の使い方は、上の「ダウンロード（exe 版）」と同じです。
 
-- 起動を速くするため、exe 1 つにまとめる形式ではなく、フォルダごと配る形式にしています。
-- 画像を右クリックして「プログラムから開く」→「別のプログラムを選択」で `PhotoViewer.exe` を選ぶと、ダブルクリックで開けるようになります。
-- 署名していない exe なので、初回の起動時に Windows SmartScreen の警告が出ることがあります。その場合は「詳細情報」→「実行」で起動できます。
+新しいバージョンを Releases に公開するときは、ビルドした ZIP を添付してリリースを作ります（例: `v1.1.0`）。
+
+```powershell
+gh release create v1.1.0 dist\PhotoViewer-win64.zip --title "Photo Viewer v1.1.0" --notes "変更内容"
+```
 
 ## 操作方法
+
+- ファイルを開くと、同じフォルダにある画像を前後に送って見られます。並び順はエクスプローラーと同じです。
+- 起動後は Ctrl+O で開くか、ウィンドウに画像をドラッグ＆ドロップしても開けます。
+- ウィンドウの位置・サイズ・最大化の状態と表示モードは閉じるときに保存され、次に起動したときに元に戻ります。保存先は設定ファイル `%APPDATA%\PhotoViewer\settings.ini` で、レジストリは使いません。このファイルを削除すると初期状態に戻ります。
 
 | キー / マウス | 動作 |
 |---|---|
