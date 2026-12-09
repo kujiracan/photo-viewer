@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QByteArray, QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QFileDialog, QLabel, QMainWindow
 
@@ -17,6 +17,21 @@ from .loader import LoadedImage
 APP_NAME = "Photo Viewer"
 SLIDESHOW_INTERVALS = (2, 3, 5, 10)
 DEFAULT_SLIDESHOW_SEC = 3
+SETTINGS_DIR_NAME = "PhotoViewer"
+GEOMETRY_KEY = "window/geometry"
+
+
+def settings_path() -> str:
+    """%APPDATA%\\PhotoViewer\\settings.ini (an INI file, not the registry)."""
+    base = os.environ.get("APPDATA") or QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.GenericConfigLocation
+    )
+    return os.path.join(base, SETTINGS_DIR_NAME, "settings.ini")
+
+
+def settings() -> QSettings:
+    # QSettings creates the folder and file on first write.
+    return QSettings(settings_path(), QSettings.Format.IniFormat)
 
 
 def _human_size(n: int) -> str:
@@ -58,8 +73,12 @@ class MainWindow(QMainWindow):
         self._slideshow.setInterval(DEFAULT_SLIDESHOW_SEC * 1000)
         self._slideshow.timeout.connect(lambda: self._step(1))
         self._was_maximized = False
+        # Geometry from before entering fullscreen, saved instead of the
+        # fullscreen state when the window is closed while fullscreen.
+        self._normal_geometry: QByteArray | None = None
 
         self._build_actions()
+        self._restore_geometry()
         self.view.show_message("Ctrl+O で画像を開くか、ここにドラッグ＆ドロップしてください")
 
     # ----- setup ------------------------------------------------------
@@ -213,6 +232,7 @@ class MainWindow(QMainWindow):
                 self.showNormal()
         else:
             self._was_maximized = self.isMaximized()
+            self._normal_geometry = self.saveGeometry()
             self.menuBar().hide()
             self.statusBar().hide()
             self.view.set_fullscreen_style(True)
@@ -253,6 +273,22 @@ class MainWindow(QMainWindow):
                 self.open_path(url.toLocalFile())
                 break
 
+    # ----- window geometry persistence --------------------------------
+    def _restore_geometry(self) -> None:
+        data = settings().value(GEOMETRY_KEY)
+        # restoreGeometry() also restores the maximized state and moves the
+        # window back onto a visible screen if that monitor is gone.
+        if isinstance(data, QByteArray) and not data.isEmpty():
+            self.restoreGeometry(data)
+
+    def _save_geometry(self) -> None:
+        if self.isFullScreen() and self._normal_geometry is not None:
+            data = self._normal_geometry
+        else:
+            data = self.saveGeometry()
+        settings().setValue(GEOMETRY_KEY, data)
+
     def closeEvent(self, event) -> None:
+        self._save_geometry()
         self.cache.shutdown()
         super().closeEvent(event)
