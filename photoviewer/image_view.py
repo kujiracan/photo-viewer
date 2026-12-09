@@ -27,6 +27,7 @@ class ImageView(QGraphicsView):
     zoomChanged = Signal(float)  # zoom in physical pixels (1.0 == 100%)
     navigate = Signal(int)  # -1 / +1 from the mouse wheel
     doubleClicked = Signal()
+    fileDropped = Signal(str)  # local path dropped onto the view
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -221,6 +222,38 @@ class ImageView(QGraphicsView):
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
+
+    # QGraphicsView normally forwards drag & drop to the scene, which has no
+    # items accepting drops, so files dropped on the image area were rejected.
+    # Handle local file drops here instead.
+    @staticmethod
+    def _local_path(event) -> str | None:
+        mime = event.mimeData()
+        if mime.hasUrls():
+            for url in mime.urls():
+                if url.isLocalFile():
+                    return url.toLocalFile()
+        return None
+
+    def dragEnterEvent(self, event) -> None:
+        if self._local_path(event):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event) -> None:
+        if self._local_path(event):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event) -> None:
+        path = self._local_path(event)
+        if path:
+            event.acceptProposedAction()
+            self.fileDropped.emit(path)
+        else:
+            event.ignore()
 
     def keyPressEvent(self, event) -> None:
         # Let the main window handle navigation keys instead of scrolling.

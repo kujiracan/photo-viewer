@@ -43,6 +43,7 @@ class MainWindow(QMainWindow):
         self.view.zoomChanged.connect(self._update_zoom_label)
         self.view.navigate.connect(self._step)
         self.view.doubleClicked.connect(self.toggle_fullscreen)
+        self.view.fileDropped.connect(self.open_path)
         self.setCentralWidget(self.view)
 
         self._info_label = QLabel()
