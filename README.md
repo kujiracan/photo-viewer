@@ -39,6 +39,23 @@ py -3.13 -m venv .venv
 - ファイルを開くと、同じフォルダにある画像を前後に送って見られます。並び順はエクスプローラーと同じです。
 - 起動後は Ctrl+O で開くか、ウィンドウに画像をドラッグ＆ドロップしても開けます。
 
+## exe 化と配布
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+次の 2 つができます。
+
+- `dist\PhotoViewer\PhotoViewer.exe`: アプリ本体。同じフォルダの `_internal` が必要です。
+- `dist\PhotoViewer-win64.zip`: 配布用の ZIP（約 43 MB）
+
+配布するときは ZIP を渡し、受け取った人が展開して `PhotoViewer.exe` を起動します。Python のインストールは不要です。
+
+- 起動を速くするため、exe 1 つにまとめる形式ではなく、フォルダごと配る形式にしています。
+- 画像を右クリックして「プログラムから開く」→「別のプログラムを選択」で `PhotoViewer.exe` を選ぶと、ダブルクリックで開けるようになります。
+- 署名していない exe なので、初回の起動時に Windows SmartScreen の警告が出ることがあります。その場合は「詳細情報」→「実行」で起動できます。
+
 ## 操作方法
 
 | キー / マウス | 動作 |
@@ -68,6 +85,9 @@ py -3.13 -m venv .venv
 
 ```
 main.py                     起動処理
+build.ps1                   exe のビルドと ZIP 作成
+PhotoViewer.spec            PyInstaller の設定
+tools/make_icon.py          アイコン（assets/icon.ico）の生成
 photoviewer/
   formats.py                対応形式とプラグインの登録
   loader.py                 画像の読み込み（Pillow → QImage）
