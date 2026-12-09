@@ -1,0 +1,78 @@
+# Photo Viewer
+
+Windows フォトビューアーのような、すぐ起動してすぐ画像を表示できるシンプルな画像ビューアーです。
+標準のフォトビューアーでは開けない AVIF・WebP・HEIC・JPEG XL などの新しい形式も表示できます。
+
+## 対応形式
+
+| 種類 | 拡張子 |
+|---|---|
+| 新しい形式 | `.avif` `.webp` `.heic` `.heif` `.jxl` |
+| 一般的な形式 | `.jpg` `.png` `.gif` `.bmp` `.tif` `.ico` など |
+| アニメーション | GIF、WebP、APNG、AVIF |
+
+- JPEG の EXIF 情報に従って、画像の向きを自動で補正します。
+- 16bit グレースケールや CMYK の画像も表示できます。
+
+## 必要な環境
+
+- Windows 10 / 11
+- Python 3.9 以上（3.13 で動作を確認しています）
+
+## インストール
+
+```powershell
+git clone https://github.com/kujiracan/photo-viewer.git
+cd photo-viewer
+py -3.13 -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+```
+
+## 使い方
+
+```powershell
+.venv\Scripts\python main.py                 # 起動だけする
+.venv\Scripts\python main.py photo.avif      # ファイルを開く
+.venv\Scripts\python main.py D:\Pictures     # フォルダを開く
+```
+
+- ファイルを開くと、同じフォルダにある画像を前後に送って見られます。並び順はエクスプローラーと同じです。
+- 起動後は Ctrl+O で開くか、ウィンドウに画像をドラッグ＆ドロップしても開けます。
+
+## 操作方法
+
+| キー / マウス | 動作 |
+|---|---|
+| ← / → / マウスホイール | 前 / 次の画像（端まで行くと反対側に戻る） |
+| Home / End | 最初 / 最後の画像 |
+| Ctrl+ホイール / `+` `-` | ズーム（Ctrl+ホイールはカーソル位置が中心） |
+| `0` | ウィンドウに合わせる |
+| `1` | 実際のサイズ（100%） |
+| ドラッグ | 表示位置を移動 |
+| F11 / ダブルクリック | 全画面表示の切り替え |
+| F5 | スライドショーの開始 / 停止（間隔はメニューで 2〜10 秒から選べます） |
+| Esc | スライドショーや全画面表示を終了 |
+| Space | アニメーションの一時停止 / 再生 |
+| Ctrl+O | ファイルを開く |
+| Ctrl+W | 終了 |
+
+## しくみ
+
+- 画像の読み込みは Pillow で行います。HEIC は [pillow-heif](https://github.com/bigcat88/pillow_heif)、JPEG XL は [pillow-jxl-plugin](https://github.com/Isotr0py/pillow-jpegxl-plugin) を使っています。
+- 画面は PySide6 で作っています。
+- 画像の読み込みは裏で行います。表示中の画像の前後 1 枚も先読みしておくので、画像送りが速くなります。
+- 縮小表示のときは、高品質に縮小した画像を描き直して、ギザギザを抑えます。
+- アニメーション全体の大きさが約 500MB を超える場合は、最初のフレームだけを表示します。
+
+## ファイル構成
+
+```
+main.py                     起動処理
+photoviewer/
+  formats.py                対応形式とプラグインの登録
+  loader.py                 画像の読み込み（Pillow → QImage）
+  cache.py                  裏での読み込みと先読みキャッシュ
+  folder.py                 フォルダ内の画像一覧（エクスプローラーと同じ並び順）
+  image_view.py             画像の表示、ズーム、アニメーション再生
+  main_window.py            ウィンドウ、メニュー、キー操作、全画面、スライドショー
+```
