@@ -20,6 +20,12 @@ MAX_ZOOM = 64.0
 HQ_DELAY_MS = 60
 WHEEL_NOTCH = 120  # angleDelta of one standard wheel notch
 
+# Display modes, kept across images and saved in the settings file.
+MODE_SHRINK = "shrink"  # fit only images larger than the window (default)
+MODE_FIT = "fit"  # fit to window, enlarging small images too
+MODE_ACTUAL = "actual"  # 100 % (1 image pixel = 1 physical pixel)
+MODES = (MODE_SHRINK, MODE_FIT, MODE_ACTUAL)
+
 BG_NORMAL = QColor(32, 32, 32)
 BG_FULLSCREEN = QColor(0, 0, 0)
 
@@ -56,8 +62,10 @@ class ImageView(QGraphicsView):
         self._image: LoadedImage | None = None
         self._pixmaps: list[QPixmap] = []
         self._frame = 0
-        self._fit_mode = True
-        self._fit_enlarge = False
+        self._mode = MODE_SHRINK
+        # True while the view follows the mode; False after a manual zoom
+        # (the mode is applied again on the next image or mode selection).
+        self._follow_mode = True
         self._paused = False
         self._wheel_accum = 0
 
@@ -95,7 +103,8 @@ class ImageView(QGraphicsView):
         self._item.setPixmap(self._pixmaps[0])
         self._item.show()
         self._scene.setSceneRect(QRectF(0, 0, image.width, image.height))
-        self.fit_to_window(enlarge=False)
+        self._follow_mode = True
+        self._apply_mode()
         if image.is_animated and not self._paused:
             self._anim_timer.start(image.durations[0])
 
@@ -130,39 +139,43 @@ class ImageView(QGraphicsView):
         """Current zoom in physical pixels per image pixel."""
         return self.transform().m11() * self.devicePixelRatioF()
 
-    def fit_to_window(self, enlarge: bool = True) -> None:
-        """Fit the whole image in the window.
+    @property
+    def mode(self) -> str:
+        return self._mode
 
-        enlarge=False (used when an image is first shown) only shrinks images
-        larger than the window; enlarge=True also blows small images up.
-        """
-        self._fit_mode = True
-        self._fit_enlarge = enlarge
-        if not self._image:
-            return
-        vp = self.viewport().size()
-        w, h = self._image.width, self._image.height
-        scale = min(vp.width() / w, vp.height() / h)
-        if not enlarge:
-            scale = min(scale, 1.0 / self.devicePixelRatioF())
-        self._apply_scale(scale)
-
-    def set_zoom(self, physical_zoom: float) -> None:
-        self._fit_mode = False
-        if self._image:
-            self._apply_scale(physical_zoom / self.devicePixelRatioF())
+    def set_mode(self, mode: str) -> None:
+        """Select a display mode and apply it now (also re-applies the
+        current mode after a manual zoom)."""
+        if mode not in MODES:
+            mode = MODE_SHRINK
+        self._mode = mode
+        self._follow_mode = True
+        self._apply_mode()
 
     def zoom_by(self, factor: float) -> None:
         if not self._image:
             return
-        self._fit_mode = False
+        self._follow_mode = False
         target = max(MIN_ZOOM, min(MAX_ZOOM, self.zoom() * factor))
         self._apply_scale(target / self.devicePixelRatioF())
 
-    def actual_size(self) -> None:
-        self.set_zoom(1.0)
-
     # ----- internals --------------------------------------------------
+    def _apply_mode(self) -> None:
+        if not self._image:
+            return
+        dpr = self.devicePixelRatioF()
+        if self._mode == MODE_ACTUAL:
+            self._apply_scale(1.0 / dpr)
+            # Show the middle of images larger than the window.
+            self.centerOn(self._image.width / 2, self._image.height / 2)
+            return
+        vp = self.viewport().size()
+        w, h = self._image.width, self._image.height
+        scale = min(vp.width() / w, vp.height() / h)
+        if self._mode == MODE_SHRINK:
+            scale = min(scale, 1.0 / dpr)  # never enlarge beyond actual pixels
+        self._apply_scale(scale)
+
     def _apply_scale(self, logical_scale: float) -> None:
         t = self.transform()
         current = t.m11() or 1.0
@@ -205,8 +218,9 @@ class ImageView(QGraphicsView):
     # ----- events -----------------------------------------------------
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        if self._fit_mode:
-            self.fit_to_window(self._fit_enlarge)
+        # Fit modes track the window size; actual size keeps its scale.
+        if self._follow_mode and self._mode != MODE_ACTUAL:
+            self._apply_mode()
 
     def wheelEvent(self, event) -> None:
         angle = event.angleDelta()

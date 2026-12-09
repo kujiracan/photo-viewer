@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QFileDialog, QLabel, QMainWindow
 from .cache import ImageCache
 from .folder import FolderList
 from .formats import file_dialog_filter
-from .image_view import ImageView
+from .image_view import MODE_ACTUAL, MODE_FIT, MODE_SHRINK, MODES, ImageView
 from .loader import LoadedImage
 
 APP_NAME = "Photo Viewer"
@@ -19,6 +19,7 @@ SLIDESHOW_INTERVALS = (2, 3, 5, 10)
 DEFAULT_SLIDESHOW_SEC = 3
 SETTINGS_DIR_NAME = "PhotoViewer"
 GEOMETRY_KEY = "window/geometry"
+VIEW_MODE_KEY = "view/mode"
 
 
 def settings_path() -> str:
@@ -79,6 +80,7 @@ class MainWindow(QMainWindow):
 
         self._build_actions()
         self._restore_geometry()
+        self._restore_view_mode()
         self.view.show_message("Ctrl+O で画像を開くか、ここにドラッグ＆ドロップしてください")
 
     # ----- setup ------------------------------------------------------
@@ -116,10 +118,20 @@ class MainWindow(QMainWindow):
                                  ["+", "Ctrl++", "=", "Ctrl+="]))
         m.addAction(self._action("縮小", lambda: self.view.zoom_by(0.8),
                                  ["-", "Ctrl+-"]))
-        m.addAction(self._action("ウィンドウに合わせる", lambda: self.view.fit_to_window(True),
-                                 ["0", "Ctrl+0"]))
-        m.addAction(self._action("実際のサイズ (100%)", self.view.actual_size,
-                                 ["1", "Ctrl+1"]))
+        m.addSeparator()
+        # Display mode: kept while moving between images and saved on exit.
+        self._mode_group = QActionGroup(self)
+        self._mode_actions: dict[str, QAction] = {}
+        for mode, text, keys in (
+            (MODE_SHRINK, "大きい画像のみ縮小", []),
+            (MODE_FIT, "ウィンドウに合わせる", ["0", "Ctrl+0"]),
+            (MODE_ACTUAL, "実際のサイズ (100%)", ["1", "Ctrl+1"]),
+        ):
+            act = self._action(text, lambda _=False, md=mode: self._set_mode(md),
+                               keys, checkable=True)
+            self._mode_group.addAction(act)
+            self._mode_actions[mode] = act
+            m.addAction(act)
         m.addSeparator()
         self._fullscreen_act = self._action("全画面表示", self.toggle_fullscreen,
                                             ["F11"], checkable=True)
@@ -288,7 +300,17 @@ class MainWindow(QMainWindow):
             data = self.saveGeometry()
         settings().setValue(GEOMETRY_KEY, data)
 
+    # ----- display mode -----------------------------------------------
+    def _set_mode(self, mode: str) -> None:
+        self.view.set_mode(mode)
+        self._mode_actions[self.view.mode].setChecked(True)
+
+    def _restore_view_mode(self) -> None:
+        mode = settings().value(VIEW_MODE_KEY, MODE_SHRINK)
+        self._set_mode(mode if mode in MODES else MODE_SHRINK)
+
     def closeEvent(self, event) -> None:
         self._save_geometry()
+        settings().setValue(VIEW_MODE_KEY, self.view.mode)
         self.cache.shutdown()
         super().closeEvent(event)
